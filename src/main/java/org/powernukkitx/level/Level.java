@@ -2177,8 +2177,9 @@ public class Level implements Metadatable {
      * Adds a covered chunk to the tick set if it is loaded, and either sits in a ticking area or
      * has its neighbours loaded.
      * <p>
-     * Coverage is geometric, so unloaded chunks reach here; the single {@code getChunk} lookup
-     * runs first to reject them before the four-lookup neighbour check.
+     * Coverage is geometric, so unloaded chunks reach here. Outside ticking areas they are skipped
+     * instead of being read from disk on the level thread: the loader that covers them already loads
+     * them asynchronously, and each finished load marks this cache dirty.
      */
     private void addResolvedTickChunk(long index, List<IChunk> resolved) {
         if (!ChunkTickEvent.getHandlers().isEmpty()) {
@@ -2186,12 +2187,15 @@ public class Level implements Metadatable {
             getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) return;
         }
+        boolean inTickingArea = this.tickingAreaChunkHashes != null && this.tickingAreaChunkHashes.contains(index);
+        if (!inTickingArea && !this.requireProvider().isChunkLoaded(index)) {
+            return;
+        }
         IChunk chunk = this.getChunk(getHashX(index), getHashZ(index), false);
         if (chunk == null) {
             return;
         }
-        if (!(this.tickingAreaChunkHashes != null && this.tickingAreaChunkHashes.contains(index))
-                && !areNeighboringChunksLoaded(index)) {
+        if (!inTickingArea && !areNeighboringChunksLoaded(index)) {
             return;
         }
         resolved.add(chunk);
