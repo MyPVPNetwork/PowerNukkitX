@@ -230,6 +230,7 @@ public class LevelDBChunkSerializer {
                                     return blockState;
                                 }, locationHint);
                             }
+                            section.isEmpty(); // count the blocks here, before the chunk is published to the main thread
                             sections[ySection - minSectionY] = section;
                     }
                 } finally {

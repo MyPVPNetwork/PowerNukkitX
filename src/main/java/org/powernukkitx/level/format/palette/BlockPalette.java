@@ -66,6 +66,9 @@ public class BlockPalette extends Palette<BlockState> {
 
     @Override
     public boolean isEmpty() {
+        if (nonAirCount < 0 && this.palette.size() == 1) {
+            nonAirCount = this.palette.getFirst() == BlockAir.STATE ? 0 : ChunkSection.SIZE;
+        }
         if (nonAirCount < 0) {
             int count = 0;
             for (int i = 0; i < ChunkSection.SIZE; i++) {
