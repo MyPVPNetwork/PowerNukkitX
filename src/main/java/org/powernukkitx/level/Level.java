@@ -129,6 +129,7 @@ import java.util.*;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -1522,8 +1523,10 @@ public class Level implements Metadatable {
             if (!this.updateEntities.isEmpty()) {
                 // skip unless previous tick's serial loop saw entity implementing EntityAsyncPrepare
                 if (this.hasAsyncPrepareEntities) {
-                    CompletableFuture.runAsync(() -> updateEntities.keySet()
-                        .longParallelStream().forEach(id -> {
+                    // The level thread takes part in the work instead of handing all of it over and sleeping,
+                    // so it only ever waits for the last few entities another thread has already started.
+                    try {
+                        updateEntities.keySet().longParallelStream().forEach(id -> {
                             Entity entity = this.updateEntities.get(id);
                             if (entity != null && entity.isAlive() && entity.isInitialized() && entity instanceof EntityAsyncPrepare entityAsyncPrepare) {
                                 try {
@@ -1531,7 +1534,11 @@ public class Level implements Metadatable {
                                 } catch (Exception e) {
                                 }
                             }
-                        }), this.scheduler.getAsyncTaskThreadPool()).join();
+                        });
+                    } catch (Error e) {
+                        // Reported by the handler of this method, like every other failure of a level tick.
+                        throw new CompletionException(e);
+                    }
                 }
                 boolean seenAsyncPrepare = false;
                 for (long id : this.updateEntities.keySetLong()) {

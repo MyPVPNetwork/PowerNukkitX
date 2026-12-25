@@ -16,6 +16,8 @@ Every change must keep game behaviour and saved worlds the same; it may only mak
 | No NetworkStackLatency packet every tick | `Player.onUpdate` |
 | A flag change sends the flags and body size, not all metadata | `Entity.setDataFlag` |
 | Chunk block data is copied in bulk instead of one int at a time | `Palette.writeIntsLE`, `readIntsLE` |
+| Border blocks are looked up in the palettes, not in every cell, when a chunk is first sent | `Chunk.rebuildBorderBlockColumns` |
+| The level thread shares the mob AI work instead of sleeping until it is done | `Level.doTick` |
 
 `asteria/leveldb/` holds modified copies of two classes from [leveldb-mcpe-java](https://github.com/HiveGamesOSS/leveldb-mcpe-java) 1.1.0 (Apache License 2.0). `build.sh` puts them into the released jar.
 
