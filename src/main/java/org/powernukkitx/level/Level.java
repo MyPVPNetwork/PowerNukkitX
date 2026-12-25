@@ -351,7 +351,7 @@ public class Level implements Metadatable {
     @NonComputationAtomic
     private final LongArraySet unloadingChunks = new LongArraySet();
     private final Long2ObjectNonBlockingMap<Long> unloadQueue = new Long2ObjectNonBlockingMap<>();
-    private final ConcurrentHashMap<Long, TickCachedBlockStore> tickCachedBlocks = new ConcurrentHashMap<>();
+    private final Long2ObjectNonBlockingMap<TickCachedBlockStore> tickCachedBlocks = new Long2ObjectNonBlockingMap<>();
     private final LongSet highLightChunks = new LongOpenHashSet();
     // Avoid OOM, gc'd references result in whole chunk being sent (possibly higher cpu)
     private final Long2ObjectOpenHashMap<SoftReference<Int2ObjectOpenHashMap<Object>>> changedBlocks = new Long2ObjectOpenHashMap<>();
@@ -1334,14 +1334,14 @@ public class Level implements Metadatable {
         if (this.tickCachedBlocks.isEmpty()) {
             return;
         }
-        for (Long key : this.tickCachedBlocks.keySet()) {
-            this.tickCachedBlocks.computeIfPresent(key, (ignore, store) -> {
-                if (store.isCachedStoreEmpty()) {
-                    return null;
-                }
+        var iterator = this.tickCachedBlocks.values().iterator();
+        while (iterator.hasNext()) {
+            var store = iterator.next();
+            if (store.isCachedStoreEmpty()) {
+                iterator.remove();
+            } else {
                 store.clearCachedStore();
-                return store;
-            });
+            }
         }
     }
 
@@ -2895,8 +2895,18 @@ public class Level implements Metadatable {
     }
 
     public Block getTickCachedBlock(int x, int y, int z, int layer, boolean load) {
-        return tickCachedBlocks.computeIfAbsent(Level.chunkHash(x >> 4, z >> 4), key -> new SimpleTickCachedBlockStore(this))
-                .computeFromCachedStore(x, y, z, layer, () -> getBlock(x, y, z, layer, load));
+        final long chunkKey = Level.chunkHash(x >> 4, z >> 4);
+        TickCachedBlockStore store = tickCachedBlocks.get(chunkKey);
+        if (store == null) {
+            TickCachedBlockStore created = new SimpleTickCachedBlockStore(this);
+            TickCachedBlockStore previous = tickCachedBlocks.putIfAbsent(chunkKey, created);
+            store = previous != null ? previous : created;
+        }
+        Block cached = store.getFromCachedStore(x, y, z, layer);
+        if (cached != null) return cached;
+        Block computed = getBlock(x, y, z, layer, load);
+        if (computed == null) return null;
+        return store.putIfAbsentInCachedStore(computed, x, y, z, layer);
     }
 
     public Block getBlock(Vector3 pos) {
