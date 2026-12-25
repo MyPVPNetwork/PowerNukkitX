@@ -21,6 +21,7 @@ package org.iq80.leveldb.util;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
@@ -35,38 +36,40 @@ public final class ZLib
     private static final ThreadLocal<Deflater> DEFLATER = ThreadLocal.withInitial(Deflater::new);
     private static final ThreadLocal<Deflater> DEFLATER_RAW = ThreadLocal.withInitial(() -> new Deflater(Deflater.DEFAULT_COMPRESSION, true));
 
+    /** PNX writes 64 KB blocks; a block holds a little more than that because its last entry is never split. */
+    private static final int INITIAL_OUTPUT = 72 * 1024;
+    private static final int MAX_KEPT_OUTPUT = 1024 * 1024;
+    private static final ThreadLocal<byte[]> OUTPUT = ThreadLocal.withInitial(() -> new byte[INITIAL_OUTPUT]);
+
     private ZLib()
     {
     }
 
+    /**
+     * Inflates into a buffer kept by the thread and returns an exact copy, so a block costs one allocation of its own
+     * size. The returned buffer is never shared.
+     */
     public static ByteBuffer uncompress(ByteBuffer compressed, boolean raw) throws IOException
     {
         Inflater inflater = (raw ? INFLATER_RAW : INFLATER).get();
         try {
-            ByteBuffer buffer = ByteBuffer.allocate(Math.max(1024, compressed.remaining() * 2));
+            byte[] output = OUTPUT.get();
+            int size = 0;
             inflater.setInput(compressed);
             while (!inflater.finished()) {
-                if (inflater.inflate(buffer) == 0) {
-                    if (buffer.hasRemaining()) {
+                int inflated = inflater.inflate(output, size, output.length - size);
+                size += inflated;
+                if (inflated == 0 && !inflater.finished()) {
+                    if (size < output.length) {
                         throw new IOException("Compressed block is truncated");
                     }
-                    // Double the buffer. Highly compressible blocks need dozens of steps when it grows by a fixed size.
-                    ByteBuffer newBuffer = ByteBuffer.allocate(Math.multiplyExact(buffer.capacity(), 2));
-                    int position = buffer.position();
-
-                    // Reset reader index
-                    buffer.flip();
-                    newBuffer.put(buffer);
-
-                    // Set position to the original
-                    newBuffer.position(position);
-                    buffer = newBuffer;
+                    output = Arrays.copyOf(output, Math.multiplyExact(output.length, 2));
+                    if (output.length <= MAX_KEPT_OUTPUT) {
+                        OUTPUT.set(output);
+                    }
                 }
             }
-
-            // Flip buffer
-            buffer.flip();
-            return buffer;
+            return ByteBuffer.wrap(Arrays.copyOf(output, size));
         }
         catch (DataFormatException e) {
             throw new IOException(e);
