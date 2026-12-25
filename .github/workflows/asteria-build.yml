@@ -34,11 +34,14 @@ jobs:
       - run: chmod +x gradlew
       # Keep the upstream version so the jar is a drop-in replacement.
       - run: ./gradlew jar checkFast -PbuildVersion=3.0.8-SNAPSHOT --no-configuration-cache --no-daemon --parallel --stacktrace
-      - run: ls -l build/libs && sha256sum build/libs/*.jar
+      - run: asteria/leveldb/build.sh build/libs/leveldb-1.1.0-asteria1.jar
+      - run: sha256sum build/libs/*.jar
       - uses: actions/upload-artifact@v7
         with:
           name: server-${{ github.sha }}
-          path: build/libs/powernukkitx-3.0.8-SNAPSHOT.jar
+          path: |
+            build/libs/powernukkitx-3.0.8-SNAPSHOT.jar
+            build/libs/leveldb-1.1.0-asteria1.jar
           retention-days: 30
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
