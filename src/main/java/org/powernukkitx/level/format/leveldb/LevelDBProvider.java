@@ -384,8 +384,8 @@ public class LevelDBProvider implements LevelProvider {
                     if (blockEntity instanceof BlockEntitySpawnable blockEntitySpawnable) {
                         if (blockEntity instanceof BlockEntityMobSpawner spawner && !spawner.hasSpawnEntityType()) continue;
                         tagList.add(blockEntitySpawnable.getSpawnCompound());
-                        //Adding NBT to a chunk pack does not show some block entities, and you have to send block entity packets to the player
-                        level.addChunkPacket(blockEntitySpawnable.getChunkX(), blockEntitySpawnable.getChunkZ(), blockEntitySpawnable.getSpawnPacket());
+                        // The client also needs their packets before some block entities render: Player.sendChunk
+                        // sends them to the player who receives this chunk, and to nobody else.
                     }
                 }
                 try (ByteBufOutputStream stream = new ByteBufOutputStream(byteBuf); final NBTOutputStream outputStream = NbtUtils.createNetworkWriter(stream)) {
