@@ -5951,6 +5951,16 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
         return (T) this.getActorDataMap().getOrDefault(key, d);
     }
 
+    /**
+     * The flags, and the body size because a position change updates it without sending it.
+     * Every other entry reaches the viewers when it changes.
+     */
+    private ActorDataMap snapshotFlags() {
+        ActorDataMap map = this.copyEntityData(ActorDataTypes.WIDTH, ActorDataTypes.HEIGHT);
+        map.putFlags(EnumSet.copyOf(this.getActorDataMap().getOrCreateFlags()));
+        return map;
+    }
+
     public void setDataFlag(ActorFlags entityFlag) {
         this.setDataFlag(entityFlag, true);
     }
@@ -5963,7 +5973,7 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
         if (this.getActorDataMap().getOrCreateFlags().contains(entityFlag) ^ value) {
             this.getActorDataMap().setFlag(entityFlag, value);
             if (send) {
-                sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.getActorDataMap());
+                sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.snapshotFlags());
             }
         }
     }
@@ -5979,7 +5989,7 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
      */
     public void setDataFlags(EnumSet<ActorFlags> entityFlags) {
         this.getActorDataMap().putFlags(entityFlags);
-        sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.getActorDataMap());
+        sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.snapshotFlags());
     }
 
     /**
@@ -5989,7 +5999,7 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
      */
     public void addDataFlags(EnumSet<ActorFlags> entityFlags) {
         this.getActorDataMap().getOrCreateFlags().addAll(entityFlags);
-        sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.getActorDataMap());
+        sendData(this.hasSpawned.values().toArray(Player.EMPTY_ARRAY), this.snapshotFlags());
     }
 
     public boolean getDataFlag(ActorFlags id) {
