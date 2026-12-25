@@ -8,6 +8,13 @@ Every change must keep game behaviour and saved worlds the same; it may only mak
 |---|---|
 | leveldb: reads no longer schedule compactions, and decompression reuses its work buffer | `asteria/leveldb/` |
 | Chunks around a joining player are no longer read from disk on the level thread | `Level.addResolvedTickChunk` |
+| Blocks of a loaded chunk are counted before it reaches the level thread | `BlockPalette.isEmpty`, `LevelDBChunkSerializer` |
+| Path searches evaluate each block once | `SimpleFlatAStarRouteFinder`, `Utils` |
+| Tick-cached blocks use primitive-keyed maps | `Level.getTickCachedBlock` |
+| No Block objects for air around entities | `Entity.getTickCachedCollisionBlocks`, `hasWaterAt` |
+| Cloned items decode their NBT when it is read | `Item`, `BaseInventory` |
+| No NetworkStackLatency packet every tick | `Player.onUpdate` |
+| A flag change sends the flags and body size, not all metadata | `Entity.setDataFlag` |
 | Chunk block data is copied in bulk instead of one int at a time | `Palette.writeIntsLE`, `readIntsLE` |
 
 `asteria/leveldb/` holds modified copies of two classes from [leveldb-mcpe-java](https://github.com/HiveGamesOSS/leveldb-mcpe-java) 1.1.0 (Apache License 2.0). `build.sh` puts them into the released jar.
