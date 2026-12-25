@@ -1034,15 +1034,30 @@ public class Chunk implements IChunk {
         this.borderColumnsMidHigh = 0L;
         this.borderColumnsHigh = 0L;
 
-        for (int localX = 0; localX < 16; localX++) {
-            for (int localZ = 0; localZ < 16; localZ++) {
-                if (hasBorderBlockInColumnInternal(localX, localZ)) {
-                    setBorderBlockColumn(localX, localZ, true);
+        if (mayContainBorderBlock()) {
+            for (int localX = 0; localX < 16; localX++) {
+                for (int localZ = 0; localZ < 16; localZ++) {
+                    if (hasBorderBlockInColumnInternal(localX, localZ)) {
+                        setBorderBlockColumn(localX, localZ, true);
+                    }
                 }
             }
         }
 
         this.borderBlockColumnsInitialized = true;
+    }
+
+    /**
+     * Every block of a section is listed in its palette, so a chunk without a border block in any
+     * palette is known to have none without reading each of its cells.
+     */
+    private boolean mayContainBorderBlock() {
+        for (ChunkSection section : this.sections) {
+            if (section != null && section.blockLayer()[0].anyInPalette(Chunk::isBorderBlock)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void updateBorderBlockColumnCache(int localX, int y, int localZ, BlockState oldState, BlockState newState) {
