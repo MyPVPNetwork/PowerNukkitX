@@ -2938,6 +2938,13 @@ public class Level implements Metadatable {
     }
 
     public Block getBlock(int x, int y, int z, int layer, boolean load) {
+        return Registries.BLOCK.get(getBlockState(x, y, z, layer, load), x, y, z, layer, this);
+    }
+
+    /**
+     * Same lookup as {@link #getBlock(int, int, int, int, boolean)} without creating a Block object.
+     */
+    public BlockState getBlockState(int x, int y, int z, int layer, boolean load) {
         BlockState fullState = BlockAir.STATE;
         if (isYInRange(y)) {
             int cx = x >> 4;
@@ -2956,7 +2963,7 @@ public class Level implements Metadatable {
                 }
             }
         }
-        return Registries.BLOCK.get(fullState, x, y, z, layer, this);
+        return fullState;
     }
 
     public String getBlockIdAt(int x, int y, int z) {

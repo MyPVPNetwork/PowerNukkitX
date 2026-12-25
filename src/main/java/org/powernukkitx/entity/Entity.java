@@ -5,6 +5,7 @@ import org.powernukkitx.PlayerHandle;
 import org.powernukkitx.Server;
 import org.powernukkitx.command.CommandSender;
 import org.powernukkitx.block.Block;
+import org.powernukkitx.block.BlockAir;
 import org.powernukkitx.block.BlockBubbleColumn;
 import org.powernukkitx.block.BlockEndPortal;
 import org.powernukkitx.block.BlockFence;
@@ -12,6 +13,7 @@ import org.powernukkitx.block.BlockFire;
 import org.powernukkitx.block.BlockFlowingLava;
 import org.powernukkitx.block.BlockFlowingWater;
 import org.powernukkitx.block.BlockID;
+import org.powernukkitx.block.BlockState;
 import org.powernukkitx.block.BlockTurtleEgg;
 import org.powernukkitx.blockentity.BlockEntityPistonArm;
 import org.powernukkitx.entity.ai.memory.CoreMemoryTypes;
@@ -5033,6 +5035,15 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
      */
     protected boolean hasWaterAt(float height, boolean tickCached, boolean bubbleColumnCountsAsWater) {
         double y = this.y + height;
+        if (!tickCached) {
+            int blockX = NukkitMath.floorDouble(this.x);
+            int blockY = NukkitMath.floorDouble(y);
+            int blockZ = NukkitMath.floorDouble(this.z);
+            if (!isWaterState(this.level.getBlockState(blockX, blockY, blockZ, 0, true))
+                    && !isWaterState(this.level.getBlockState(blockX, blockY, blockZ, 1, true))) {
+                return false;
+            }
+        }
         Block block = tickCached ?
                 this.level.getTickCachedBlock(this.temporalVector.setComponents(NukkitMath.floorDouble(this.x), NukkitMath.floorDouble(y), NukkitMath.floorDouble(this.z))) :
                 this.level.getBlock(this.temporalVector.setComponents(NukkitMath.floorDouble(this.x), NukkitMath.floorDouble(y), NukkitMath.floorDouble(this.z)));
@@ -5048,6 +5059,14 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
         }
 
         return false;
+    }
+
+    /**
+     * The two identifiers registered to BlockFlowingWater and its only subclass BlockWater.
+     */
+    private static boolean isWaterState(BlockState state) {
+        String id = state.getIdentifier();
+        return BlockID.WATER.equals(id) || BlockID.FLOWING_WATER.equals(id);
     }
 
     public boolean isInsideOfSolid() {
@@ -5341,6 +5360,9 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
 
 
     public List<Block> getTickCachedCollisionBlocks() {
+        if (this.collisionBlocks == null && this.blocksAround == null && !(this instanceof Player)) {
+            this.collisionBlocks = collectTickCachedCollisionBlocks();
+        }
         if (this.collisionBlocks == null) {
             this.collisionBlocks = new ArrayList<>();
 
@@ -5352,6 +5374,34 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
         }
 
         return this.collisionBlocks;
+    }
+
+    /**
+     * Same cells, order and result as filtering {@link #getTickCachedBlocksAround()}. Air has no collision
+     * box, so it can never be in the result and no Block object is created for it.
+     */
+    private List<Block> collectTickCachedCollisionBlocks() {
+        AxisAlignedBB bb = this.getBoundingBox();
+        int minX = NukkitMath.floorDouble(bb.getMinX());
+        int minY = NukkitMath.floorDouble(bb.getMinY());
+        int minZ = NukkitMath.floorDouble(bb.getMinZ());
+        int maxX = NukkitMath.ceilDouble(bb.getMaxX());
+        int maxY = NukkitMath.ceilDouble(bb.getMaxY());
+        int maxZ = NukkitMath.ceilDouble(bb.getMaxZ());
+
+        List<Block> result = new ArrayList<>();
+        for (int z = minZ; z <= maxZ; ++z) {
+            for (int x = minX; x <= maxX; ++x) {
+                for (int y = minY; y <= maxY; ++y) {
+                    if (this.level.getBlockState(x, y, z, 0, true) == BlockAir.STATE) continue;
+                    Block block = this.level.getTickCachedBlock(x, y, z, 0, true);
+                    if (block.collidesWithBB(bb, true)) {
+                        result.add(block);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     protected List<Block> getBlocksUnderEntity() {
@@ -5460,7 +5510,7 @@ public abstract class Entity extends Location implements Metadatable, EntityID {
             outerScaffolding:
             for (int i = minX; i <= maxX; i++) {
                 for (int j = minZ; j <= maxZ; j++) {
-                    if (BlockID.SCAFFOLDING.equals(level.getBlock(i, Y, j, false).getId())) {
+                    if (BlockID.SCAFFOLDING.equals(level.getBlockState(i, Y, j, 0, false).getIdentifier())) {
                         setDataFlag(ActorFlags.OVER_SCAFFOLDING, true);
                         break outerScaffolding;
                     }
