@@ -589,7 +589,7 @@ public class Utils {
     }
 
     public static boolean hasCollisionTickCachedBlocks(Level level, AxisAlignedBB bb) {
-        return anyBlockPos(bb, true, (x, y, z) -> {
+        return anyBlockPos(bb, false, (x, y, z) -> {
             Block block = level.getTickCachedBlock(x, y, z, false);
             return block != null && block.collidesWithBB(bb) && !block.canPassThrough();
         });
@@ -619,7 +619,7 @@ public class Utils {
         float centerY = (float) (maxY + minY) / 2;
         float centerZ = (float) (maxZ + minZ) / 2;
         byte[] result = new byte[]{0};
-        boolean found = anyBlockPos(bb, true, (x, y, z) -> {
+        boolean found = anyBlockPos(bb, false, (x, y, z) -> {
             Block block = level.getTickCachedBlock(x, y, z, false);
             if (block != null && block.collidesWithBB(bb) && !block.canPassThrough()) {
                 byte returnValue = 0;
