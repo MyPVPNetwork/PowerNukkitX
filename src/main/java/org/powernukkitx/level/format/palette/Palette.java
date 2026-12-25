@@ -25,6 +25,7 @@ import org.cloudburstmc.nbt.NbtUtils;
 import org.cloudburstmc.protocol.common.util.VarInts;
 
 import java.io.IOException;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -165,7 +166,7 @@ public class Palette<V> {
 
     protected void writeWords(ByteBuf byteBuf, RuntimeDataSerializer<V> serializer) {
         byteBuf.writeByte(getPaletteHeader(this.bitArray.version(), true));
-        for (int word : this.bitArray.words()) byteBuf.writeIntLE(word);
+        writeIntsLE(byteBuf, this.bitArray.words());
         this.bitArray.writeSizeToNetwork(byteBuf, this.palette.size());
         for (V value : this.palette) {
             VarInts.writeInt(byteBuf, serializer.serialize(value));
@@ -174,7 +175,7 @@ public class Palette<V> {
 
     public void writeToStoragePersistent(ByteBuf byteBuf, PersistentDataSerializer<V> serializer) {
         byteBuf.writeByte(Palette.getPaletteHeader(this.bitArray.version(), false));
-        for (int word : this.bitArray.words()) byteBuf.writeIntLE(word);
+        writeIntsLE(byteBuf, this.bitArray.words());
         byteBuf.writeIntLE(this.palette.size());
         try (final ByteBufOutputStream bufOutputStream = new ByteBufOutputStream(byteBuf);
              final NBTOutputStream nbtOutputStream = NbtUtils.createWriterLE(bufOutputStream)) {
@@ -223,7 +224,7 @@ public class Palette<V> {
         if (writeEmpty(byteBuf, serializer)) return;
 
         byteBuf.writeByte(Palette.getPaletteHeader(this.bitArray.version(), true));
-        for (int word : this.bitArray.words()) byteBuf.writeIntLE(word);
+        writeIntsLE(byteBuf, this.bitArray.words());
         byteBuf.writeIntLE(this.palette.size());
         for (V value : this.palette) byteBuf.writeIntLE(serializer.serialize(value));
     }
@@ -373,10 +374,34 @@ public class Palette<V> {
     protected void readWords(ByteBuf byteBuf, BitArrayVersion version) {
         final int wordCount = version.getWordsForSize(ChunkSection.SIZE);
         final int[] words = new int[wordCount];
-        for (int i = 0; i < wordCount; i++) words[i] = byteBuf.readIntLE();
+        readIntsLE(byteBuf, words);
 
         this.bitArray = version.createArray(ChunkSection.SIZE, words);
         this.clearPalette();
+    }
+
+    /** Same bytes as calling {@link ByteBuf#writeIntLE} for each value, copied in one go. */
+    static void writeIntsLE(ByteBuf byteBuf, int[] values) {
+        final int length = values.length * Integer.BYTES;
+        byteBuf.ensureWritable(length);
+        if (byteBuf.nioBufferCount() != 1) {
+            for (int value : values) byteBuf.writeIntLE(value);
+            return;
+        }
+        final int start = byteBuf.writerIndex();
+        byteBuf.nioBuffer(start, length).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(values);
+        byteBuf.writerIndex(start + length);
+    }
+
+    /** Same result as filling the array with {@link ByteBuf#readIntLE}, copied in one go. */
+    static void readIntsLE(ByteBuf byteBuf, int[] target) {
+        final int length = target.length * Integer.BYTES;
+        if (byteBuf.nioBufferCount() != 1) {
+            for (int i = 0; i < target.length; i++) target[i] = byteBuf.readIntLE();
+            return;
+        }
+        byteBuf.nioBuffer(byteBuf.readerIndex(), length).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().get(target);
+        byteBuf.skipBytes(length);
     }
 
     protected void onResize(BitArrayVersion version) {
