@@ -3595,7 +3595,6 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
             foodData.sendFood();
         }
 
-        this.sendNetworkStackLatencyPacket();
 
         return true;
     }
@@ -7187,10 +7186,6 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
                 delayedRunnable.run();
             }
         }, 5);
-    }
-
-    private long sendNetworkStackLatencyPacket() {
-        return this.sendNetworkStackLatencyPacket(null);
     }
 
     private long sendNetworkStackLatencyPacket(Runnable runnable) {
