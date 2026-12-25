@@ -3497,9 +3497,9 @@ public class Player extends EntityHuman implements CommandSender, ChunkLoader, I
                 this.checkNearEntities();
             }
 
-            Item itemInHand = this.getInventory().getItemInMainHand();
+            Item itemInHand = this.getInventory().getUnclonedItemInMainHand();
             if (!itemInHand.isNull() && this.isUsingItem(itemInHand.getId())) {
-                itemInHand.whileUsing(this);
+                itemInHand.clone().whileUsing(this);
             }
 
             this.entityBaseTick(tickDiff);

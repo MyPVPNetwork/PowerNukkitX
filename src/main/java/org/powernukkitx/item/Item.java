@@ -1250,7 +1250,8 @@ public abstract class Item implements Cloneable, ItemID {
     @InternalApi
     public Item setNbtBytes(byte[] tags) {
         this.tags = tags;
-        this.cachedNBT = parseCompoundTag(tags);
+        // Decoding is deferred to getNbt()
+        this.cachedNBT = null;
         return this;
     }
 
@@ -1696,13 +1697,10 @@ public abstract class Item implements Cloneable, ItemID {
     @Override
     public Item clone() {
         try {
-            byte[] tags = EmptyArrays.EMPTY_BYTES;
-            if (this.hasNbt()) {
-                tags = this.tags.clone();
-            }
             Item item = (Item) super.clone();
-            item.setNbtBytes(tags);
-
+            item.tags = this.hasNbt() ? this.tags.clone() : EmptyArrays.EMPTY_BYTES;
+            // The clone stays unparsed and getNbt() decodes on demand.
+            item.cachedNBT = null;
             return item;
         } catch (CloneNotSupportedException e) {
             return null;

@@ -76,7 +76,8 @@ public abstract class BaseInventory implements Inventory {
     @Override
     public Item getItem(int index) {
         synchronized (this.slots) {
-            return this.slots.containsKey(index) ? this.slots.get(index).clone() : Item.AIR;
+            Item item = this.slots.get(index);
+            return item != null ? item.clone() : Item.AIR;
         }
     }
 
